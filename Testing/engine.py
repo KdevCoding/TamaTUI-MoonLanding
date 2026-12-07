@@ -5,75 +5,80 @@ from curses import wrapper
 from time import sleep
 from terrain import Terrain
 
-class Game_screen():
+
+class Game_screen:
     def __init__(self, stdscr):
         self.y, self.x = stdscr.getmaxyx()
 
     def resize(self):
         self.y, self.x = stdscr.getmaxyx()
 
+
 class Player:
-    def __init__(self, pos=(1,0)):
-        self.size = (1,5)
+    def __init__(self, fall, pos=(1, 0)):
         self.pos = pos
-        self.shape = ']@['
+        self.fall = fall
+        self.shape = "]@["
+        self.size = (1, len(self.shape) + 2)
 
-    def descent(self, fall):
-        if (fall > 0):
-            self.move((fall,0))
+    def descent(self):
+        if self.fall > 0:
+            self.move((1, 0))
 
-    def boost(self, fall):
-        if (fall > 0):
-            self.move((fall*-1,0))
+    def hover(self):
+        self.fall *= -1
 
     @property
     def pos(self):
-        return (self.__pos)
+        return self.__pos
 
     @pos.setter
     def pos(self, pos):
         self.__pos = pos
 
     def move(self, speed):
-        curses.flushinp()
         self.pos = tuple(x + y for x, y in zip(self.pos, speed))
 
     def reset(self, x):
         self.pos = (1, randint(0, x))
 
-    def control(self, key, scr, fall):
+    def control(self, key, scr):
         try:
             if key != -1:
-                if key == 119 or key == 259: #w
-                    #self.move((-1,0))
-                    self.boost(fall)
-                elif key == 115 or key == 258: #s
-                    self.move((1,0))
-                elif key == 97 or key == 260: #a
-                    self.move((0,-1))
-                elif key == 100 or key == 261: #d
-                    self.move((0,1))
+                if key == 119 or key == 259:  # w
+                    # self.move((-1,0))
+                    self.hover()
+                elif key == 115 or key == 258:  # s
+                    self.move((1, 0))
+                elif key == 97 or key == 260:  # a
+                    self.move((0, -1))
+                elif key == 100 or key == 261:  # d
+                    self.move((0, 1))
+                curses.flushinp()
 
         except curses.error:
-            stdscr.addstr(scr.y // 2,
-                          (scr.x //2) - (len("uh oh key") // 2),
-                          "uh oh key")
+            stdscr.addstr(
+                scr.y // 2, (scr.x // 2) - (len("uh oh key") // 2), "uh oh key"
+            )
             pass
-class Menu():
+
+
+class Menu:
     def __init__(self, stdscr, scr):
         self.scr = scr
         self.stdscr = stdscr
         self.state = True
         self.screen = "MM"
         self.dif = "Easy"
-        
-        
-        
+
     def main_menu(self):
-        MM= ["S: Start", f"E|M|H: {self.dif}", "Q: Quit"]
+        MM = ["S: Start", f"E|M|H: {self.dif}", "Q: Quit"]
         for i, option in enumerate(MM):
-            stdscr.addstr((self.scr.y // 2) + i, (self.scr.x // 2) - (len(option) // 2), option)
-    
+            stdscr.addstr(
+                (self.scr.y // 2) + i,
+                (self.scr.x // 2) - (len(option) // 2), option
+            )
+
     def refresh(self, stdscr):
         stdscr.clear()
 
@@ -87,75 +92,94 @@ class Menu():
             self.refresh(stdscr)
             key = stdscr.getch()
             if key != -1:
-                if key == 115: #s
+                if key == 115:  # s
                     stdscr.clear()
                     stdscr.nodelay(True)
                     self.game = Engine(self.dif)
                     self.game.start(stdscr, scr)
                     curses.flushinp()
-                    
-                elif key == 111: #o
+
+                elif key == 111:  # o
                     pass
-                elif key == 101: #e
+                elif key == 101:  # e
                     self.dif = "Easy"
-                elif key == 109: #m
+                elif key == 109:  # m
                     self.dif = "Medium"
-                elif key == 104: #h
-                    self.dif = "Hard"   
-                elif key == 113: #q
-                    exit()              
+                elif key == 104:  # h
+                    self.dif = "Hard"
+                elif key == 113:  # q
+                    exit()
                 self.refresh(stdscr)
 
+
 class Engine:
-    def __init__(self, 
-                 difficulty='Easy'):
-        self.ship = Player()
+    def __init__(self, difficulty="Easy"):
         self.difficulty = difficulty
         self.fall = self.determine_fall(self.difficulty)
-    
+        self.ship = Player(self.fall)
+
     def determine_fall(self, config):
-        if config == 'Easy': #moon
-            return (10)
-        elif config == 'Medium': #mars
-            return (5)
-        elif config == 'Hard': #earth
-            return (3)
+        if config == "Easy":  # moon
+            return 10
+        elif config == "Medium":  # mars
+            return 5
+        elif config == "Hard":  # earth
+            return 3
         else:
-            return (False)
+            return False
 
     def start(self, stdscr, scr):
         scr.resize()
         if scr.y < 20:
-            self.end_screen(stdscr, scr, f"!!!Please resize screen to be 20 tall (currently {scr.y})!!!")
+            self.end_screen(
+                stdscr,
+                scr,
+                f"!!Please resize screen to be 20 tall (currently {scr.y})!!",
+            )
         else:
             self.ship.reset(scr.x)
             terrain = Terrain(scr.y, scr.x, self.difficulty)
-            blank_win = curses.newwin(1, 5, self.ship.pos[0], self.ship.pos[1])
+            blank_win = curses.newwin(
+                self.ship.size[0], self.ship.size[1],
+                self.ship.pos[0], self.ship.pos[1]
+            )
+            status_bar = curses.newwin(1, scr.x, 1, 0)
             terrain.show()
-            self.loop(stdscr, scr, blank_win, terrain)  
-          
-    def loop(self, stdscr, scr, blank_win, terrain):
+            self.loop(stdscr, scr, blank_win, terrain, status_bar)
+
+    def fuel_display(self, status_bar, scr):
+        if self.ship.fall > 0:
+            status = "Disabled"
+        else:
+            status = "Enabled"
+        status_bar.erase()
+        text = f"Hover: {status}"
+        status_bar.addstr(0, scr.x // 2 - (len(text) // 2), text)
+        status_bar.refresh()
+
+    def loop(self, stdscr, scr, blank_win, terrain, status_bar):
         iteration = 0
         while True:
             terrain.show()
-            #curses.flushinp()
+            # curses.flushinp()
             sleep(0.01)
             blank_win.clear()
+            self.fuel_display(status_bar, scr)
             try:
                 blank_win.mvwin(self.ship.pos[0], self.ship.pos[1])
                 iteration += 1
                 if iteration % self.fall == 1:
-                    self.ship.descent(1)
+                    self.ship.descent()
             except curses.error:
                 self.end_screen(stdscr, scr, "GameOver you got lost")
                 break
-            #terrain.show()
+            # terrain.show()
             scr.resize()
-            self.ship.control(stdscr.getch(), scr, self.fall)
+            self.ship.control(stdscr.getch(), scr)
 
             self.clean_up(scr, blank_win)
             if terrain.is_below(self.ship.pos):
-                if terrain.landed(self.ship.pos):
+                if terrain.landed(self.ship.pos, len(self.ship.shape)):
                     text = "Congrats you landed!"
                 else:
                     text = "GameOver you hit the terrain"
@@ -171,25 +195,27 @@ class Engine:
 
     def clean_up(self, scr, blank_win):
         try:
-            blank_win.addstr(0,1, self.ship.shape)
+            blank_win.addstr(0, 1, self.ship.shape)
         except:
             stdscr.clear()
-            stdscr.addstr(scr.y // 2,
-                          (scr.x //2) - (len("uh oh ship draw") // 2),
-                          "uh oh ship draw")
+            stdscr.addstr(
+                scr.y // 2,
+                (scr.x // 2) - (len("uh oh ship draw") // 2),
+                "uh oh ship draw",
+            )
             stdscr.refresh()
             sleep(2)
         blank_win.refresh()
         sleep(0.15)
+
 
 def main(stdscr):
     scr = Game_screen(stdscr)
     menu = Menu(stdscr, scr)
     curses.curs_set(0)
     while True:
-            menu.display(stdscr, scr)
-    
-        
+        menu.display(stdscr, scr)
+
 
 if __name__ == "__main__":
     stdscr = curses.initscr()
