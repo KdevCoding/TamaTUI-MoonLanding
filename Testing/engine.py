@@ -10,7 +10,7 @@ class Game_screen:
     def __init__(self, stdscr):
         self.y, self.x = stdscr.getmaxyx()
 
-    def resize(self):
+    def resize(self, stdscr):
         self.y, self.x = stdscr.getmaxyx()
 
 
@@ -18,15 +18,21 @@ class Player:
     def __init__(self, fall, pos=(1, 0)):
         self.pos = pos
         self.fall = fall
+        self.fuel = 5
         self.shape = "]@["
         self.size = (1, len(self.shape) + 2)
 
     def descent(self):
         if self.fall > 0:
             self.move((1, 0))
+        else:
+            self.fuel -= 1
 
     def hover(self):
-        self.fall *= -1
+        if self.fuel > 0:
+            self.fall *= -1
+        elif self.fall < 0:
+            self.fall *= -1
 
     @property
     def pos(self):
@@ -88,7 +94,7 @@ class Menu:
     def display(self, stdscr, scr):
         while True:
             stdscr.nodelay(False)
-            scr.resize()
+            scr.resize(stdscr)
             self.refresh(stdscr)
             key = stdscr.getch()
             if key != -1:
@@ -129,7 +135,7 @@ class Engine:
             return False
 
     def start(self, stdscr, scr):
-        scr.resize()
+        scr.resize(stdscr)
         if scr.y < 20:
             self.end_screen(
                 stdscr,
@@ -148,12 +154,16 @@ class Engine:
             self.loop(stdscr, scr, blank_win, terrain, status_bar)
 
     def fuel_display(self, status_bar, scr):
-        if self.ship.fall > 0:
+        if self.ship.fuel <= 0:
+            self.ship.hover()
+            status = "Empty"
+        elif self.ship.fall > 0:
             status = "Disabled"
         else:
             status = "Enabled"
+
         status_bar.erase()
-        text = f"Hover: {status}"
+        text = f"Hover: {status} || Fuel: {self.ship.fuel}"
         status_bar.addstr(0, scr.x // 2 - (len(text) // 2), text)
         status_bar.refresh()
 
@@ -174,7 +184,6 @@ class Engine:
                 self.end_screen(stdscr, scr, "GameOver you got lost")
                 break
             # terrain.show()
-            scr.resize()
             self.ship.control(stdscr.getch(), scr)
 
             self.clean_up(scr, blank_win)
