@@ -205,7 +205,7 @@ class Engine:
     def clean_up(self, scr, blank_win):
         try:
             blank_win.addstr(0, 1, self.ship.shape)
-        except:
+        except curses.error:
             stdscr.clear()
             stdscr.addstr(
                 scr.y // 2,
